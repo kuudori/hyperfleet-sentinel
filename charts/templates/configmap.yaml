@@ -26,6 +26,9 @@ data:
         base_url: {{ .Values.config.clients.hyperfleetApi.baseUrl | quote }}
         version: {{ .Values.config.clients.hyperfleetApi.version | quote }}
         timeout: {{ .Values.config.clients.hyperfleetApi.timeout | quote }}
+        {{- if .Values.config.clients.hyperfleetApi.caFile }}
+        ca_file: {{ .Values.config.clients.hyperfleetApi.caFile | quote }}
+        {{- end }}
         {{- if .Values.config.clients.hyperfleetApi.auth.enabled }}
         auth:
           token_path: {{ .Values.config.clients.hyperfleetApi.auth.tokenPath | quote }}

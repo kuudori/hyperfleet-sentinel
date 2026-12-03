@@ -52,6 +52,8 @@ helm install hyperfleet-sentinel oci://quay.io/redhat-services-prod/hyperfleet-t
 | nodeSelector | object | `{}` | Node selector constraints for pod scheduling |
 | tolerations | list | `[]` | Tolerations for pod scheduling |
 | affinity | object | `{}` | Affinity rules for pod scheduling |
+| extraVolumes | list | `[]` | Additional volumes for the pod, e.g. a Secret holding the CA referenced by `config.clients.hyperfleetApi.caFile`. |
+| extraVolumeMounts | list | `[]` | Additional volume mounts for the sentinel container. |
 | podDisruptionBudget | object | `{"enabled":true,"maxUnavailable":1}` | PodDisruptionBudget configuration |
 | podDisruptionBudget.enabled | bool | `true` | Enable the PDB |
 | podDisruptionBudget.maxUnavailable | int | `1` | Maximum number of pods that can be unavailable during disruption |
@@ -63,11 +65,12 @@ helm install hyperfleet-sentinel oci://quay.io/redhat-services-prod/hyperfleet-t
 | config.log.level | string | `"info"` | Log level (`debug`, `info`, `warn`, `error`) |
 | config.log.format | string | `"json"` | Log format (`json` or `text`) |
 | config.log.output | string | `"stdout"` | Log output destination |
-| config.clients | object | `{"hyperfleetApi":{"auth":{"audience":"hyperfleet-api","enabled":false,"expirationSeconds":3600,"scheme":"Bearer","tokenCacheTtl":"30s","tokenPath":"/var/run/secrets/hyperfleet/token"},"baseUrl":"http://hyperfleet-api:8000","timeout":"10s","version":"v1"}}` | Client configuration |
-| config.clients.hyperfleetApi | object | `{"auth":{"audience":"hyperfleet-api","enabled":false,"expirationSeconds":3600,"scheme":"Bearer","tokenCacheTtl":"30s","tokenPath":"/var/run/secrets/hyperfleet/token"},"baseUrl":"http://hyperfleet-api:8000","timeout":"10s","version":"v1"}` | HyperFleet API client settings |
+| config.clients | object | `{"hyperfleetApi":{"auth":{"audience":"hyperfleet-api","enabled":false,"expirationSeconds":3600,"scheme":"Bearer","tokenCacheTtl":"30s","tokenPath":"/var/run/secrets/hyperfleet/token"},"baseUrl":"http://hyperfleet-api:8000","caFile":"","timeout":"10s","version":"v1"}}` | Client configuration |
+| config.clients.hyperfleetApi | object | `{"auth":{"audience":"hyperfleet-api","enabled":false,"expirationSeconds":3600,"scheme":"Bearer","tokenCacheTtl":"30s","tokenPath":"/var/run/secrets/hyperfleet/token"},"baseUrl":"http://hyperfleet-api:8000","caFile":"","timeout":"10s","version":"v1"}` | HyperFleet API client settings |
 | config.clients.hyperfleetApi.baseUrl | string | `"http://hyperfleet-api:8000"` | API base URL (use in-cluster service name) |
 | config.clients.hyperfleetApi.version | string | `"v1"` | API version |
 | config.clients.hyperfleetApi.timeout | string | `"10s"` | HTTP client timeout |
+| config.clients.hyperfleetApi.caFile | string | `""` | Optional absolute path to a PEM CA bundle trusted, in addition to the system roots, when verifying the API's TLS certificate. Empty means off. The file must exist in the container (mount it with `extraVolumes` / `extraVolumeMounts`), is read once at startup, and replacing it requires a pod restart. |
 | config.clients.hyperfleetApi.auth | object | `{"audience":"hyperfleet-api","enabled":false,"expirationSeconds":3600,"scheme":"Bearer","tokenCacheTtl":"30s","tokenPath":"/var/run/secrets/hyperfleet/token"}` | Optional JWT authentication via a Kubernetes projected service account token. When enabled, a projected volume is mounted and the token is sent using the configured Authorization scheme on every API request. |
 | config.clients.hyperfleetApi.auth.enabled | bool | `false` | Enable JWT authentication |
 | config.clients.hyperfleetApi.auth.audience | string | `"hyperfleet-api"` | Audience for the projected service account token |

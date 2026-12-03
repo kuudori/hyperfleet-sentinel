@@ -2,6 +2,8 @@ package client
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -9,6 +11,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"os"
 	"sort"
 	"strings"
 	"time"
@@ -50,6 +53,44 @@ type HyperFleetClient struct {
 	pageSize    int32
 }
 
+// Option customizes optional HyperFleetClient behavior.
+type Option func(*clientOptions)
+
+type clientOptions struct {
+	caFile string
+}
+
+// WithCAFile makes the client trust the PEM CA bundle at path in addition to the system pool.
+// The file is read once when the client is created. An empty path leaves the defaults untouched.
+func WithCAFile(path string) Option {
+	return func(o *clientOptions) { o.caFile = path }
+}
+
+// buildTransport returns the base transport for API requests, adding the CA bundle when caFile is set.
+func buildTransport(caFile string) (http.RoundTripper, error) {
+	if caFile == "" {
+		return http.DefaultTransport, nil
+	}
+	pem, err := os.ReadFile(caFile) // #nosec G304 -- operator-supplied config path, read once at startup
+	if err != nil {
+		return nil, fmt.Errorf("failed to read CA file %q: %w", caFile, err)
+	}
+	pool, err := x509.SystemCertPool()
+	if err != nil {
+		return nil, fmt.Errorf("failed to load system cert pool: %w", err)
+	}
+	if !pool.AppendCertsFromPEM(pem) {
+		return nil, fmt.Errorf("failed to parse CA certificate from %q", caFile)
+	}
+	base, ok := http.DefaultTransport.(*http.Transport)
+	if !ok {
+		return nil, fmt.Errorf("unexpected default transport type %T", http.DefaultTransport)
+	}
+	t := base.Clone()
+	t.TLSClientConfig = &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12}
+	return t, nil
+}
+
 // NewHyperFleetClient creates a new HyperFleet API client.
 // sentinelName and version are used to build the User-Agent header sent with every request.
 // tokenPath is optional; when non-empty the client reads a service account token
@@ -59,6 +100,7 @@ type HyperFleetClient struct {
 func NewHyperFleetClient(
 	endpoint string, timeout time.Duration, sentinelName, version string, pageSize int32,
 	tokenPath, authScheme string, tokenCacheTTL time.Duration,
+	opts ...Option,
 ) (*HyperFleetClient, error) {
 	u, err := url.ParseRequestURI(endpoint)
 	if err != nil {
@@ -74,9 +116,18 @@ func NewHyperFleetClient(
 		return nil, fmt.Errorf("failed to create client: endpoint must not contain a query string")
 	}
 
+	var o clientOptions
+	for _, opt := range opts {
+		opt(&o)
+	}
+	baseTransport, err := buildTransport(o.caFile)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create client: %w", err)
+	}
+
 	httpClient := &http.Client{
 		Timeout:   timeout,
-		Transport: otelhttp.NewTransport(http.DefaultTransport),
+		Transport: otelhttp.NewTransport(baseTransport),
 	}
 
 	var ts *fileTokenSource

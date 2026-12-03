@@ -88,6 +88,19 @@ tolerations: []
 # -- Affinity rules for pod scheduling
 affinity: {}
 
+# -- Additional volumes for the pod, e.g. a Secret holding the CA referenced by
+# `config.clients.hyperfleetApi.caFile`.
+extraVolumes: []
+#  - name: hyperfleet-api-ca
+#    secret:
+#      secretName: hyperfleet-api-ca
+
+# -- Additional volume mounts for the sentinel container.
+extraVolumeMounts: []
+#  - name: hyperfleet-api-ca
+#    mountPath: /etc/hyperfleet/api-ca
+#    readOnly: true
+
 # -- PodDisruptionBudget configuration
 podDisruptionBudget:
   # -- Enable the PDB
@@ -127,6 +140,11 @@ config:
       version: v1
       # -- HTTP client timeout
       timeout: 10s
+      # -- Optional absolute path to a PEM CA bundle trusted, in addition to the system roots, when
+      # verifying the API's TLS certificate. Empty means off. The file must exist in the container
+      # (mount it with `extraVolumes` / `extraVolumeMounts`), is read once at startup, and
+      # replacing it requires a pod restart.
+      caFile: ""
       # -- Optional JWT authentication via a Kubernetes projected service account token.
       # When enabled, a projected volume is mounted and the token is sent using the
       # configured Authorization scheme on every API request.

@@ -249,6 +249,7 @@ kubectl get configmap my-sentinel-sentinel-config -o yaml
 2. Check API pod status: `kubectl get pods -l app.kubernetes.io/name=hyperfleet-api`
 3. Verify service endpoints: `kubectl get endpoints hyperfleet-api`
 4. Check API service: `kubectl get service hyperfleet-api`
+5. If the logs show `x509: certificate signed by unknown authority`, the API certificate comes from a CA Sentinel does not trust. Mount the CA and set `config.clients.hyperfleetApi.caFile` (see [deployment.md](deployment.md#custom-ca-for-the-hyperfleet-api)). The CA is read once at startup, so restart the pods after replacing it.
 
 **Note**: API endpoint uses port 8000 as configured in values.yaml
 

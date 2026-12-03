@@ -52,6 +52,7 @@ All fields use **snake_case** naming.
 | `clients.hyperfleet_api.version` | string | `v1` | API version |
 | `clients.hyperfleet_api.timeout` | duration | `10s` | HTTP client timeout |
 | `clients.hyperfleet_api.page_size` | int | `20` | Number of resources per API page (1–500) |
+| `clients.hyperfleet_api.ca_file` | string | `""` | Absolute path to a PEM CA bundle trusted (in addition to the system pool) when verifying the API's TLS certificate. Read once at startup; changing it requires a restart |
 | `clients.broker.topic` | string | | Broker topic for publishing events |
 | `log.level` | string | `info` | Log level (`debug`, `info`, `warn`, `error`) |
 | `log.format` | string | `json` | Log format (`json` or `text`) |
@@ -144,6 +145,7 @@ For Helm-based broker configuration, see the [Deployment Guide](deployment.md).
 | `--hyperfleet-api-version` | `clients.hyperfleet_api.version` |
 | `--hyperfleet-api-timeout` | `clients.hyperfleet_api.timeout` |
 | `--hyperfleet-api-page-size` | `clients.hyperfleet_api.page_size` |
+| `--hyperfleet-api-ca-file` | `clients.hyperfleet_api.ca_file` |
 | `--broker-topic` | `clients.broker.topic` |
 | `--resource-type` | `resource_type` |
 | `--poll-interval` | `poll_interval` |
@@ -166,6 +168,7 @@ All overrides use the `HYPERFLEET_` prefix unless noted.
 | `HYPERFLEET_API_VERSION` | `clients.hyperfleet_api.version` |
 | `HYPERFLEET_API_TIMEOUT` | `clients.hyperfleet_api.timeout` |
 | `HYPERFLEET_API_PAGE_SIZE` | `clients.hyperfleet_api.page_size` |
+| `HYPERFLEET_API_CA_FILE` | `clients.hyperfleet_api.ca_file` |
 | `HYPERFLEET_BROKER_TOPIC` | `clients.broker.topic` |
 | `HYPERFLEET_RESOURCE_TYPE` | `resource_type` |
 | `HYPERFLEET_POLL_INTERVAL` | `poll_interval` |

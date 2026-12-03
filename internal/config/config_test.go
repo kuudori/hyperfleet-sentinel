@@ -364,6 +364,34 @@ func TestValidate_NegativeDurations(t *testing.T) {
 	}
 }
 
+func TestValidate_CAFile(t *testing.T) {
+	tests := []struct {
+		name    string
+		caFile  string
+		wantErr bool
+	}{
+		{"unset", "", false},
+		{"absolute", "/etc/hyperfleet/api-ca/ca.crt", false},
+		{"relative", "certs/ca.crt", true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := NewSentinelConfig()
+			cfg.ResourceType = testResourceType
+			cfg.Clients.HyperFleetAPI.BaseURL = testAPIEndpoint
+			cfg.MessageData = map[string]interface{}{"id": "resource.id"}
+			cfg.MessageDecision = newTestMessageDecision()
+			cfg.Clients.HyperFleetAPI.CAFile = tt.caFile
+
+			err := cfg.Validate()
+			if (err != nil) != tt.wantErr {
+				t.Errorf("CAFile=%q: wantErr=%v, got %v", tt.caFile, tt.wantErr, err)
+			}
+		})
+	}
+}
+
 func TestValidate_PageSize(t *testing.T) {
 	tests := []struct {
 		name    string

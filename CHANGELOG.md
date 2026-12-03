@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `clients.hyperfleet_api.ca_file` (env `HYPERFLEET_API_CA_FILE`, flag `--hyperfleet-api-ca-file`, Helm: `config.clients.hyperfleetApi.caFile`) trusts a custom PEM CA, in addition to the system pool, when verifying the HyperFleet API TLS certificate; off when empty and read once at startup
+- Helm: `extraVolumes` and `extraVolumeMounts` values for mounting additional files, such as the API CA, into the pod
 - CEL decision and payload contexts now expose `name`, `spec`, and `references` fields from generic resources
 - Grafana dashboard provisioning via sidecar ConfigMap, gated by `monitoring.dashboard.enabled`
 - Dashboard JSON moved from `deployments/dashboards/` to `charts/dashboards/`

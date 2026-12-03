@@ -2,7 +2,9 @@ package client
 
 import (
 	"context"
+	"crypto/x509"
 	"encoding/json"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"net/http"
@@ -1477,6 +1479,68 @@ func TestIsAuthRejected(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := IsAuthRejected(tt.err); got != tt.want {
 				t.Errorf("IsAuthRejected(%v) = %v, want %v", tt.err, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestNewHyperFleetClient_CAFile(t *testing.T) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"kind":"ClusterList","page":1,"size":0,"total":0,"items":[]}`))
+	}))
+	defer server.Close()
+
+	dir := t.TempDir()
+	validCA := dir + "/ca.crt"
+	pemBytes := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw})
+	if err := os.WriteFile(validCA, pemBytes, 0o600); err != nil {
+		t.Fatalf("write CA: %v", err)
+	}
+	invalidCA := dir + "/invalid.crt"
+	if err := os.WriteFile(invalidCA, []byte("not a certificate"), 0o600); err != nil {
+		t.Fatalf("write invalid CA: %v", err)
+	}
+
+	tests := []struct {
+		name          string
+		opts          []Option
+		wantCreateErr bool
+		wantUntrusted bool
+	}{
+		{name: "no CA rejects the unknown server certificate", wantUntrusted: true},
+		{name: "empty CA path behaves like no CA", opts: []Option{WithCAFile("")}, wantUntrusted: true},
+		{name: "valid CA is trusted", opts: []Option{WithCAFile(validCA)}},
+		{
+			name:          "missing CA file fails at creation",
+			opts:          []Option{WithCAFile(dir + "/missing.crt")},
+			wantCreateErr: true,
+		},
+		{name: "invalid PEM fails at creation", opts: []Option{WithCAFile(invalidCA)}, wantCreateErr: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c, err := NewHyperFleetClient(
+				server.URL, 5*time.Second, "test-sentinel", "test", DefaultPageSize, "", "", 0, tt.opts...,
+			)
+			if (err != nil) != tt.wantCreateErr {
+				t.Fatalf("NewHyperFleetClient error = %v, wantErr %v", err, tt.wantCreateErr)
+			}
+			if err != nil {
+				return
+			}
+			// VerifyConnectivity makes a single request without retries, so the TLS
+			// failure surfaces as the returned error.
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			err = c.VerifyConnectivity(ctx, "clusters")
+			var unknownAuthority x509.UnknownAuthorityError
+			if gotUntrusted := errors.As(err, &unknownAuthority); gotUntrusted != tt.wantUntrusted {
+				t.Fatalf("VerifyConnectivity error = %v, want x509.UnknownAuthorityError: %v", err, tt.wantUntrusted)
+			}
+			if !tt.wantUntrusted && err != nil {
+				t.Fatalf("VerifyConnectivity unexpected error: %v", err)
 			}
 		})
 	}

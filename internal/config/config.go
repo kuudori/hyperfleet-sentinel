@@ -101,10 +101,13 @@ func (a *HyperFleetAPIAuthConfig) Validate() error {
 	return nil
 }
 
-// HyperFleetAPIConfig defines the HyperFleet API client configuration
+// HyperFleetAPIConfig defines the HyperFleet API client configuration.
+// CAFile is an optional PEM CA bundle added to the system trust pool when verifying the API's
+// TLS certificate. It is read once at startup; rotating it requires a restart.
 type HyperFleetAPIConfig struct {
 	Auth     *HyperFleetAPIAuthConfig `yaml:"auth,omitempty" mapstructure:"auth"`
 	BaseURL  string                   `yaml:"base_url" mapstructure:"base_url"`
+	CAFile   string                   `yaml:"ca_file,omitempty" mapstructure:"ca_file"`
 	Version  string                   `yaml:"version,omitempty" mapstructure:"version"`
 	Timeout  time.Duration            `yaml:"timeout" mapstructure:"timeout"`
 	PageSize int32                    `yaml:"page_size,omitempty" mapstructure:"page_size"`
@@ -188,6 +191,7 @@ var viperKeyMappings = map[string]string{
 	"log::format":                                    "LOG_FORMAT",
 	"log::output":                                    "LOG_OUTPUT",
 	"clients::hyperfleet_api::base_url":              "API_BASE_URL",
+	"clients::hyperfleet_api::ca_file":               "API_CA_FILE",
 	"clients::hyperfleet_api::version":               "API_VERSION",
 	"clients::hyperfleet_api::timeout":               "API_TIMEOUT",
 	"clients::hyperfleet_api::page_size":             "API_PAGE_SIZE",
@@ -206,6 +210,7 @@ var cliFlags = map[string]string{
 	"debug-config":             "debug_config",
 	"name":                     "sentinel::name",
 	"hyperfleet-api-base-url":  "clients::hyperfleet_api::base_url",
+	"hyperfleet-api-ca-file":   "clients::hyperfleet_api::ca_file",
 	"hyperfleet-api-version":   "clients::hyperfleet_api::version",
 	"hyperfleet-api-timeout":   "clients::hyperfleet_api::timeout",
 	"hyperfleet-api-page-size": "clients::hyperfleet_api::page_size",
@@ -311,6 +316,11 @@ var fieldRemediations = map[string]fieldRemediation{
 		Env:  "HYPERFLEET_API_BASE_URL",
 		File: "clients.hyperfleet_api.base_url",
 	},
+	"clients.hyperfleet_api.ca_file": {
+		Flag: "--hyperfleet-api-ca-file",
+		Env:  "HYPERFLEET_API_CA_FILE",
+		File: "clients.hyperfleet_api.ca_file",
+	},
 	"clients.hyperfleet_api.page_size": {
 		Flag: "--hyperfleet-api-page-size",
 		Env:  "HYPERFLEET_API_PAGE_SIZE",
@@ -386,6 +396,10 @@ func (c *SentinelConfig) Validate() error {
 		return validationErr("clients.hyperfleet_api.page_size",
 			"must be between 1 and 500",
 			fmt.Sprintf("%d", c.Clients.HyperFleetAPI.PageSize))
+	}
+
+	if caFile := c.Clients.HyperFleetAPI.CAFile; caFile != "" && !filepath.IsAbs(caFile) {
+		return validationErr("clients.hyperfleet_api.ca_file", "must be an absolute path", caFile)
 	}
 
 	if c.Clients.HyperFleetAPI.Auth != nil {

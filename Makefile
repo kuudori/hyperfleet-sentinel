@@ -278,6 +278,17 @@ test-helm: verify-helm-docs ## Test Helm charts (lint, template, validate, kubec
 		--set config.pollInterval=10s | $(call gotool,kubeconform) $(KUBECONFORM_FLAGS)
 	@echo "Custom resource selector template OK"
 	@echo ""
+	@echo "Testing template with custom API CA (extraVolumes + caFile)..."
+	helm template test-release $(HELM_CHART_DIR)/ \
+		--set image.registry=quay.io \
+		--set image.repository=openshift-hyperfleet/hyperfleet-sentinel \
+		--set image.tag=latest \
+		--set config.clients.hyperfleetApi.caFile=/etc/hyperfleet/api-ca/ca.crt \
+		--set-json 'extraVolumes=[{"name":"hyperfleet-api-ca","secret":{"secretName":"hyperfleet-api-ca"}}]' \
+		--set-json 'extraVolumeMounts=[{"name":"hyperfleet-api-ca","mountPath":"/etc/hyperfleet/api-ca","readOnly":true}]' \
+		| $(call gotool,kubeconform) $(KUBECONFORM_FLAGS)
+	@echo "Custom API CA template OK"
+	@echo ""
 	@echo "All Helm chart tests passed!"
 
 

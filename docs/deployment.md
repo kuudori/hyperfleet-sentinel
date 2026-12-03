@@ -65,6 +65,30 @@ Distributed tracing is disabled by default. Enable via Helm:
 | `monitoring.tracing.sampler` | Sampler type | `parentbased_always_on` |
 | `monitoring.tracing.samplerArg` | Sampling rate (only used with ratio-based samplers) | `""` |
 
+## Custom CA for the HyperFleet API
+
+If the API serves HTTPS with a certificate signed by a private CA, put the PEM bundle in a Secret, mount it with `extraVolumes` / `extraVolumeMounts`, and point `caFile` at it. The CA is added to the system trust pool and read once at startup, so restart the pods after rotating it.
+
+```bash
+kubectl create secret generic hyperfleet-api-ca --from-file=ca.crt=./ca.crt
+```
+
+```yaml
+# values.yaml
+config:
+  clients:
+    hyperfleetApi:
+      caFile: /etc/hyperfleet/api-ca/ca.crt
+extraVolumes:
+  - name: hyperfleet-api-ca
+    secret:
+      secretName: hyperfleet-api-ca
+extraVolumeMounts:
+  - name: hyperfleet-api-ca
+    mountPath: /etc/hyperfleet/api-ca
+    readOnly: true
+```
+
 ## GKE-Specific Setup
 
 ### Workload Identity for Pub/Sub

@@ -38,6 +38,8 @@ clients:
     version: "v1"
     timeout: 10s
     # page_size: 20
+    # Optional: PEM CA bundle trusted in addition to system roots when the API uses a private CA.
+    # ca_file: /etc/hyperfleet/api-ca/ca.crt
     # Optional: JWT authentication via Kubernetes projected service account token.
     # Not typically needed for local development.
     # auth:

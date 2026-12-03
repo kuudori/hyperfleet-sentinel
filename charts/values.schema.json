@@ -189,6 +189,20 @@
       "type": "object",
       "description": "Affinity rules for pod scheduling"
     },
+    "extraVolumes": {
+      "type": "array",
+      "description": "Additional volumes for the pod",
+      "items": {
+        "type": "object"
+      }
+    },
+    "extraVolumeMounts": {
+      "type": "array",
+      "description": "Additional volume mounts for the sentinel container",
+      "items": {
+        "type": "object"
+      }
+    },
     "podDisruptionBudget": {
       "type": "object",
       "description": "PodDisruptionBudget configuration",
@@ -292,6 +306,10 @@
                 "timeout": {
                   "type": "string",
                   "description": "Request timeout (e.g. 10s)"
+                },
+                "caFile": {
+                  "type": "string",
+                  "description": "Absolute path to a PEM CA bundle trusted in addition to the system roots when verifying the API TLS certificate; empty disables it"
                 }
               }
             }

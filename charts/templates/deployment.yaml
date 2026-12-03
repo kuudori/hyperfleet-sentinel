@@ -113,6 +113,9 @@ spec:
             mountPath: {{ .Values.config.clients.hyperfleetApi.auth.tokenPath | dir }}
             readOnly: true
           {{- end }}
+          {{- with .Values.extraVolumeMounts }}
+          {{- toYaml . | nindent 10 }}
+          {{- end }}
         resources:
           {{- toYaml .Values.resources | nindent 12 }}
       volumes:
@@ -131,6 +134,9 @@ spec:
                 audience: {{ .Values.config.clients.hyperfleetApi.auth.audience | quote }}
                 expirationSeconds: {{ .Values.config.clients.hyperfleetApi.auth.expirationSeconds }}
                 path: {{ .Values.config.clients.hyperfleetApi.auth.tokenPath | base }}
+        {{- end }}
+        {{- with .Values.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
         {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:

@@ -48,6 +48,7 @@ func makeFlags(t *testing.T, pairs map[string]string) *pflag.FlagSet {
 	fs.String("log-output", "", "")
 	// HyperFleet API
 	fs.String("hyperfleet-api-base-url", "", "")
+	fs.String("hyperfleet-api-ca-file", "", "")
 	fs.String("hyperfleet-api-version", "", "")
 	fs.String("hyperfleet-api-timeout", "", "")
 	// Broker
@@ -102,6 +103,16 @@ func TestLoadConfig_EnvVarOverrides(t *testing.T) {
 			check: func(t *testing.T, cfg *SentinelConfig) {
 				if cfg.Log.Output != "stderr" {
 					t.Errorf("expected Log.Output=%q, got %q", "stderr", cfg.Log.Output)
+				}
+			},
+		},
+		{
+			name:     "clients::hyperfleet_api::ca_file",
+			envVar:   "HYPERFLEET_API_CA_FILE",
+			envValue: "/etc/hyperfleet/api-ca/ca.crt",
+			check: func(t *testing.T, cfg *SentinelConfig) {
+				if cfg.Clients.HyperFleetAPI.CAFile != "/etc/hyperfleet/api-ca/ca.crt" {
+					t.Errorf("expected CAFile=%q, got %q", "/etc/hyperfleet/api-ca/ca.crt", cfg.Clients.HyperFleetAPI.CAFile)
 				}
 			},
 		},
@@ -236,6 +247,18 @@ func TestLoadConfig_CLIFlagOverrides(t *testing.T) {
 			check: func(t *testing.T, cfg *SentinelConfig) {
 				if cfg.Clients.HyperFleetAPI.BaseURL != "https://flag.example.com" {
 					t.Errorf("expected BaseURL=%q (flag wins), got %q", "https://flag.example.com", cfg.Clients.HyperFleetAPI.BaseURL)
+				}
+			},
+		},
+		{
+			name:      "hyperfleet-api-ca-file beats env",
+			envVar:    "HYPERFLEET_API_CA_FILE",
+			envValue:  "/env/ca.crt",
+			flagName:  "hyperfleet-api-ca-file",
+			flagValue: "/flag/ca.crt",
+			check: func(t *testing.T, cfg *SentinelConfig) {
+				if cfg.Clients.HyperFleetAPI.CAFile != "/flag/ca.crt" {
+					t.Errorf("expected CAFile=%q (flag wins), got %q", "/flag/ca.crt", cfg.Clients.HyperFleetAPI.CAFile)
 				}
 			},
 		},

@@ -312,6 +312,7 @@ These fields have sensible defaults and can be omitted:
 | `poll_interval` | duration | `5s` | How often to poll the API for resource updates |
 | `message_decision` | object | See defaults | CEL-based decision logic (params + result expression) |
 | `clients.hyperfleet_api.timeout` | duration | `5s` | Request timeout for API calls |
+| `clients.hyperfleet_api.ca_file` | string | `""` | Absolute path to a PEM CA bundle trusted, in addition to the system roots, when verifying the API's TLS certificate. Read once at startup |
 | `resource_selector` | array | `[]` | Label selectors for filtering (empty = all resources) |
 | `message_data` | map | `{}` | CEL expressions for CloudEvents payload |
 | `topic` | string | `""` | Override broker topic name (defaults to Helm template) |
