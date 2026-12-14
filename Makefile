@@ -243,6 +243,51 @@ test-helm: verify-helm-docs ## Test Helm charts (lint, template, validate, kubec
 		--set broker.googlepubsub.projectId=test-project | $(call gotool,kubeconform) $(KUBECONFORM_FLAGS)
 	@echo "Google Pub/Sub broker template OK"
 	@echo ""
+	@echo "Testing template with PostgreSQL broker..."
+	@set -e; out=$$(mktemp); trap 'rm -f "$$out"' EXIT; \
+	helm template test-release $(HELM_CHART_DIR)/ \
+		--set image.registry=quay.io \
+		--set image.repository=openshift-hyperfleet/hyperfleet-sentinel \
+		--set image.tag=latest \
+		--set broker.type=postgres \
+		--set broker.postgres.secretName=es-conn \
+		--set broker.postgres.migrationSecretName=es-mig > "$$out"; \
+	$(call gotool,kubeconform) $(KUBECONFORM_FLAGS) < "$$out"; \
+	[ "$$(grep -c 'mountPath: /etc/hyperfleet/db-ca' "$$out")" = 2 ] || { echo "FAIL: db-ca must mount in both containers"; exit 1; }; \
+	grep -qF 'ca_cert_file: /etc/hyperfleet/db-ca/ca.crt' "$$out" || { echo "FAIL: ca_cert_file missing"; exit 1; }; \
+	grep -qF 'sslmode: verify-full' "$$out" || { echo "FAIL: sslmode verify-full missing"; exit 1; }; \
+	init=$$(sed '/^      containers:/,$$d' "$$out"); main=$$(sed -n '/^      containers:/,$$p' "$$out"); \
+	for want in '- migrate' '--config=/etc/hyperfleet/config.yaml' 'name: BROKER_CONFIG_FILE' 'name: "es-mig"'; do \
+		printf '%s\n' "$$init" | grep -qF -- "$$want" || { echo "FAIL: init container lacks $$want"; exit 1; }; \
+	done; \
+	if printf '%s\n' "$$main" | grep -qF 'es-mig'; then echo "FAIL: migration Secret leaked into the main container"; exit 1; fi; \
+	if sed -n '/^      postgres:/,/^$$/p' "$$out" | grep -qE '(dsn|url):'; then echo "FAIL: opaque connection string"; exit 1; fi
+	@echo "PostgreSQL broker template OK"
+	@echo ""
+	@echo "Testing PostgreSQL broker without migration Secret..."
+	@if helm template test-release $(HELM_CHART_DIR)/ \
+		--set image.registry=quay.io \
+		--set image.repository=openshift-hyperfleet/hyperfleet-sentinel \
+		--set image.tag=latest \
+		--set broker.type=postgres \
+		--set broker.postgres.secretName=es-conn >/dev/null 2>&1; then \
+		echo "FAIL: render succeeded without broker.postgres.migrationSecretName"; exit 1; fi
+	@echo "PostgreSQL missing migration Secret rejected OK"
+	@echo ""
+	@echo "Testing PostgreSQL broker with sslmode=disable..."
+	@set -e; out=$$(mktemp); trap 'rm -f "$$out"' EXIT; \
+	helm template test-release $(HELM_CHART_DIR)/ \
+		--set image.registry=quay.io \
+		--set image.repository=openshift-hyperfleet/hyperfleet-sentinel \
+		--set image.tag=latest \
+		--set broker.type=postgres \
+		--set broker.postgres.secretName=es-conn \
+		--set broker.postgres.migrationSecretName=es-mig \
+		--set broker.postgres.sslmode=disable > "$$out"; \
+	$(call gotool,kubeconform) $(KUBECONFORM_FLAGS) < "$$out"; \
+	if grep -qE 'db-ca|ca_cert_file' "$$out"; then echo "FAIL: CA wiring rendered with sslmode=disable"; exit 1; fi
+	@echo "PostgreSQL sslmode=disable template OK"
+	@echo ""
 	@echo "Testing template with PodMonitoring enabled..."
 	helm template test-release $(HELM_CHART_DIR)/ \
 		--set image.registry=quay.io \

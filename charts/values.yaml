@@ -215,7 +215,7 @@ config:
 # **WARNING:** Never commit real credentials to git. Use external secrets
 # management (External Secrets Operator, Sealed Secrets, Vault).
 broker:
-  # -- Broker type (`rabbitmq` or `googlepubsub`).
+  # -- Broker type (`rabbitmq`, `googlepubsub` or `postgres`).
   # See the [broker library](https://github.com/openshift-hyperfleet/hyperfleet-broker).
   type: rabbitmq
 
@@ -240,6 +240,19 @@ broker:
     numGoroutines: 10
     # -- Auto-create topic if it does not exist (use `false` in production)
     createTopicIfMissing: false
+
+  # -- PostgreSQL `event_store` configuration (used when `broker.type` is `postgres`).
+  # The chart renders no Secret for this backend: both Secrets must exist before install.
+  postgres:
+    # -- Name of the connection Secret holding `db.host`, `db.port`, `db.name`,
+    # `db.user` (`event_store_app`), `db.password` and `ca.crt`. Required for `postgres`.
+    secretName: ""
+    # -- Name of the migration Secret holding `db.user` (`event_store_migrate`) and
+    # `db.password`; only the `db-migrate` init container reads it. Required for `postgres`.
+    migrationSecretName: ""
+    # -- TLS mode (`disable`, `require`, `verify-ca` or `verify-full`). The `verify-*`
+    # modes mount `ca.crt` from the connection Secret.
+    sslmode: verify-full
 
 # -- Monitoring and metrics configuration
 monitoring:
