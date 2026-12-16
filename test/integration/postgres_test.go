@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/cloudevents/sdk-go/v2/event"
+	"github.com/jackc/pgx/v5"
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/api/types/network"
 	"github.com/prometheus/client_golang/prometheus"
@@ -25,6 +26,7 @@ import (
 
 	"github.com/openshift-hyperfleet/hyperfleet-broker/broker"
 	"github.com/openshift-hyperfleet/hyperfleet-sentinel/internal/client"
+	"github.com/openshift-hyperfleet/hyperfleet-sentinel/internal/eventstore"
 	"github.com/openshift-hyperfleet/hyperfleet-sentinel/internal/health"
 	"github.com/openshift-hyperfleet/hyperfleet-sentinel/internal/metrics"
 	"github.com/openshift-hyperfleet/hyperfleet-sentinel/internal/sentinel"
@@ -141,6 +143,33 @@ func TestIntegration_PostgresBroker(t *testing.T) {
 		}
 	})
 
+	t.Run("migrate creates today's and tomorrow's partitions", func(t *testing.T) {
+		useEventStoreCredential(t, eventStoreMigrate)
+		if err := eventstore.CreatePartitions(ctx, slog.Default()); err != nil {
+			t.Fatalf("CreatePartitions failed: %v", err)
+		}
+		if err := eventstore.CreatePartitions(ctx, slog.Default()); err != nil {
+			t.Fatalf("second CreatePartitions failed: %v", err)
+		}
+
+		conn, err := pgx.Connect(ctx, "postgres://postgres:postgres@"+net.JoinHostPort(postgresLoopbackIP, port)+"/"+eventStoreDB+"?sslmode=disable")
+		if err != nil {
+			t.Fatalf("failed to connect as postgres: %v", err)
+		}
+		defer conn.Close(ctx)
+		today := time.Now().UTC()
+		for _, day := range []time.Time{today, today.AddDate(0, 0, 1)} {
+			partition := "event_store.broker_events_" + day.Format("20060102")
+			var exists bool
+			if err := conn.QueryRow(ctx, `SELECT to_regclass($1) IS NOT NULL`, partition).Scan(&exists); err != nil {
+				t.Fatalf("failed to look up %s: %v", partition, err)
+			}
+			if !exists {
+				t.Errorf("%s does not exist after CreatePartitions", partition)
+			}
+		}
+	})
+
 	useEventStoreCredential(t, eventStoreAppRole)
 
 	registry := prometheus.NewRegistry()
@@ -158,7 +187,6 @@ func TestIntegration_PostgresBroker(t *testing.T) {
 		t.Fatalf("NewSubscriber failed: %v", err)
 	}
 	defer sub.Close()
-	// The subscriber's reaper runs broker_maintenance, which creates the first partition; it ships as a migration from broker #39 on.
 	err = sub.Subscribe(ctx, postgresTestTopic, func(_ context.Context, evt *event.Event) error {
 		select {
 		case received <- evt.ID():

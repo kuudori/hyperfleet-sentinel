@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `clients.hyperfleet_api.auth.scheme` (Helm: `config.clients.hyperfleetApi.auth.scheme`) configures the Authorization header scheme sent with the service account token; defaults to `Bearer` for backwards compatibility, set to `ServiceAccount` when fronted by a gateway that differentiates human-jwt callers from machine callers
 - Example config for a non-cluster resource type: `configs/wifconfigs-example.yaml`
 - Helm: `broker.type: postgres` selects the PostgreSQL `event_store` backend. `broker.postgres.secretName` (connection Secret), `broker.postgres.migrationSecretName` (migration Secret) and `broker.postgres.sslmode` (default `verify-full`, mounts `ca.crt` from the connection Secret) configure it, and a `db-migrate` init container applies the migrations under the migration credential
-- `sentinel migrate` command applies the PostgreSQL `event_store` migrations
+- `sentinel migrate` command applies the PostgreSQL `event_store` migrations and creates the first event log partitions, so a fresh install can publish before an adapter starts
 
 ### Changed
 - BREAKING CHANGE: `tracing` moved from top-level to `monitoring.tracing`

@@ -10,6 +10,7 @@ import (
 
 	"github.com/openshift-hyperfleet/hyperfleet-broker/broker"
 	"github.com/openshift-hyperfleet/hyperfleet-sentinel/internal/config"
+	"github.com/openshift-hyperfleet/hyperfleet-sentinel/internal/eventstore"
 )
 
 func newMigrateCommand() *cobra.Command {
@@ -17,8 +18,9 @@ func newMigrateCommand() *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:   "migrate",
-		Short: "Apply the PostgreSQL event_store migrations",
-		Long: `Apply the event_store schema migrations required by the PostgreSQL broker backend.
+		Short: "Apply the PostgreSQL event_store migrations and create the first partitions",
+		Long: `Apply the event_store schema migrations required by the PostgreSQL broker backend,
+then run the maintenance routine once to create today's and tomorrow's event log partitions.
 The broker reads its connection settings from BROKER_CONFIG_FILE and the
 BROKER_POSTGRES_* environment variables; the configured user must be event_store_migrate.`,
 		SilenceUsage:  true,
@@ -35,7 +37,10 @@ BROKER_POSTGRES_* environment variables; the configured user must be event_store
 			ctx, stop := signal.NotifyContext(cmd.Context(), syscall.SIGTERM, syscall.SIGINT)
 			defer stop()
 
-			return broker.MigrateEventStore(ctx, slog.Default())
+			if err := broker.MigrateEventStore(ctx, slog.Default()); err != nil {
+				return err
+			}
+			return eventstore.CreatePartitions(ctx, slog.Default())
 		},
 	}
 

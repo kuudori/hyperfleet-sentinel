@@ -204,8 +204,8 @@ github.com/opencontainers/go-digest v1.0.0 h1:apOUWs51W5PlhuyGyz9FCeeBIOUDA/6nW8
 github.com/opencontainers/go-digest v1.0.0/go.mod h1:0JzlMkj0TRzQZfJkVvzbP0HBR3IKzErnv2BNG4W4MAM=
 github.com/opencontainers/image-spec v1.1.1 h1:y0fUlFfIZhPF1W537XOLg0/fcx6zcHCJwooC2xJA040=
 github.com/opencontainers/image-spec v1.1.1/go.mod h1:qpqAh3Dmcf36wStyyWU+kCeDgrGnAve2nCC8+7h8Q0M=
-github.com/openshift-hyperfleet/hyperfleet-broker v1.1.2-0.20261126173507-15ddffc98a14 h1:zNWCfZi6YWALHABrnqAIKLE8gbyPH1J3r8X0KQsvLh4=
-github.com/openshift-hyperfleet/hyperfleet-broker v1.1.2-0.20261126173507-15ddffc98a14/go.mod h1:TRUzHkhwCxLjUN1IR7TED6bpk5tifgqw69TRHG8KTKA=
+github.com/openshift-hyperfleet/hyperfleet-broker v1.1.2-0.20261216110807-f0838196ad76 h1:WEOd0Jme/1hOUa01jTdSE/93C4McgcUXaerxgEJPsm4=
+github.com/openshift-hyperfleet/hyperfleet-broker v1.1.2-0.20261216110807-f0838196ad76/go.mod h1:TRUzHkhwCxLjUN1IR7TED6bpk5tifgqw69TRHG8KTKA=
 github.com/openshift-hyperfleet/hyperfleet-logger v0.0.0-20260811173525-c9f9e282d029 h1:c3GdD3EUdR9lRjNot+aBIxVbAXbOSTtiQpWVTHnFHaU=
 github.com/openshift-hyperfleet/hyperfleet-logger v0.0.0-20260811173525-c9f9e282d029/go.mod h1:5Nh2IMS2MouehZ4UiRXFMjhuwdys2DX26J4vArmXe6Y=
 github.com/pelletier/go-toml/v2 v2.4.3 h1:GTRvJQutkOSftxIFD5xw9aepkYNuPWmVJpffdDPYVpY=
