@@ -444,10 +444,8 @@
               "type": "string",
               "description": "PostgreSQL TLS mode",
               "enum": [
-                "disable",
-                "require",
-                "verify-ca",
-                "verify-full"
+                "verify-full",
+                "disable"
               ]
             }
           }

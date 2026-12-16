@@ -9,7 +9,7 @@ require (
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.10.0
 	github.com/moby/moby/api v1.56.1
-	github.com/openshift-hyperfleet/hyperfleet-broker v1.1.2-0.20261216110807-f0838196ad76
+	github.com/openshift-hyperfleet/hyperfleet-broker v1.1.2-0.20261216112646-1d89944f0be6
 	github.com/openshift-hyperfleet/hyperfleet-logger v0.0.0-20260811173525-c9f9e282d029
 	github.com/prometheus/client_golang v1.25.0
 	github.com/spf13/cobra v1.10.2

@@ -264,6 +264,28 @@ test-helm: verify-helm-docs ## Test Helm charts (lint, template, validate, kubec
 	if sed -n '/^      postgres:/,/^$$/p' "$$out" | grep -qE '(dsn|url):'; then echo "FAIL: opaque connection string"; exit 1; fi
 	@echo "PostgreSQL broker template OK"
 	@echo ""
+	@echo "Testing PostgreSQL credential separation, TLS modes and token mounts..."
+	@set -e; set -- test-release $(HELM_CHART_DIR)/ \
+		--set image.registry=quay.io --set image.repository=openshift-hyperfleet/hyperfleet-sentinel \
+		--set image.tag=latest --set broker.type=postgres --set broker.postgres.secretName=es-conn \
+		--set broker.postgres.migrationSecretName=es-mig --set config.clients.hyperfleetApi.auth.enabled=true; \
+	helm template "$$@" >/dev/null; \
+	if output=$$(helm template "$$@" --set broker.postgres.migrationSecretName=es-conn 2>&1); then \
+		echo "FAIL: migration and runtime credentials can share a Secret"; exit 1; \
+	fi; \
+	echo "$$output" | grep -qF "must name different Secrets"; \
+	for mode in require verify-ca; do \
+		if output=$$(helm template "$$@" --set broker.postgres.sslmode=$$mode 2>&1); then \
+			echo "FAIL: accepted unsupported sslmode=$$mode"; exit 1; \
+		fi; \
+		echo "$$output" | grep -qF "sslmode"; \
+	done; \
+	token=config.clients.hyperfleetApi.auth.tokenPath=/etc/hyperfleet/db-ca/token; \
+	if output=$$(helm template "$$@" --set "$$token" 2>&1); then \
+		echo "FAIL: API token overlaps the CA mount"; exit 1; \
+	fi; \
+	echo "$$output" | grep -qF "must not be in, under or above /etc/hyperfleet/db-ca"; \
+	helm template "$$@" --set "$$token" --set broker.postgres.sslmode=disable >/dev/null
 	@echo "Testing PostgreSQL broker without migration Secret..."
 	@if helm template test-release $(HELM_CHART_DIR)/ \
 		--set image.registry=quay.io \

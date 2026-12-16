@@ -80,6 +80,13 @@ Validate required values that must not remain as placeholders.
 {{- if not (hasPrefix "/" $tokenPath) -}}
 {{- fail "config.clients.hyperfleetApi.auth.tokenPath must be an absolute path (e.g. /var/run/secrets/hyperfleet/token)" -}}
 {{- end -}}
+{{- if include "sentinel.postgresCAEnabled" . -}}
+{{- $tokenDir := dir $tokenPath -}}
+{{- $caDir := "/etc/hyperfleet/db-ca" -}}
+{{- if or (eq $tokenDir $caDir) (hasPrefix (printf "%s/" $caDir) $tokenDir) (hasPrefix (printf "%s/" (trimSuffix "/" $tokenDir)) $caDir) -}}
+{{- fail "config.clients.hyperfleetApi.auth.tokenPath must not be in, under or above /etc/hyperfleet/db-ca" -}}
+{{- end -}}
+{{- end -}}
 {{- end -}}
 {{- if eq .Values.broker.type "postgres" -}}
 {{- if not (trim (toString .Values.broker.postgres.secretName)) -}}
@@ -88,6 +95,9 @@ Validate required values that must not remain as placeholders.
 {{- if not (trim (toString .Values.broker.postgres.migrationSecretName)) -}}
 {{- fail "broker.postgres.migrationSecretName must be set when broker.type is postgres" -}}
 {{- end -}}
+{{- if eq .Values.broker.postgres.secretName .Values.broker.postgres.migrationSecretName -}}
+{{- fail "broker.postgres.secretName and broker.postgres.migrationSecretName must name different Secrets" -}}
+{{- end -}}
 {{- end -}}
 {{- end }}
 
@@ -95,7 +105,7 @@ Validate required values that must not remain as placeholders.
 Non-empty when the PostgreSQL connection verifies the server certificate and needs the CA bundle.
 */}}
 {{- define "sentinel.postgresCAEnabled" -}}
-{{- if and (eq .Values.broker.type "postgres") (hasPrefix "verify-" (toString .Values.broker.postgres.sslmode)) -}}
+{{- if and (eq .Values.broker.type "postgres") (eq .Values.broker.postgres.sslmode "verify-full") -}}
 true
 {{- end -}}
 {{- end }}

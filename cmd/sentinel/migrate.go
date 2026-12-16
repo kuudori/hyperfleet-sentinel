@@ -28,7 +28,7 @@ BROKER_POSTGRES_* environment variables; the configured user must be event_store
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cfg, err := config.LoadConfig(configFile, cmd.Flags())
 			if err != nil {
-				return err
+				return fmt.Errorf("failed to load sentinel config: %w", err)
 			}
 			if err := initLogging(&cfg.Log); err != nil {
 				return fmt.Errorf("failed to initialize logging: %w", err)
@@ -38,9 +38,12 @@ BROKER_POSTGRES_* environment variables; the configured user must be event_store
 			defer stop()
 
 			if err := broker.MigrateEventStore(ctx, slog.Default()); err != nil {
-				return err
+				return fmt.Errorf("failed to migrate event_store: %w", err)
 			}
-			return eventstore.CreatePartitions(ctx, slog.Default())
+			if err := eventstore.CreatePartitions(ctx, slog.Default()); err != nil {
+				return fmt.Errorf("failed to create event_store partitions: %w", err)
+			}
+			return nil
 		},
 	}
 

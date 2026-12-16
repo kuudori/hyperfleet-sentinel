@@ -20,7 +20,7 @@ import (
 	"github.com/openshift-hyperfleet/hyperfleet-broker/broker"
 )
 
-const connectTimeout = 30 * time.Second
+const maintenanceTimeout = time.Minute
 
 // connectionKeys are the broker.postgres settings needed to reach the database,
 // read the way the broker library reads them: broker.yaml, then BROKER_POSTGRES_*.
@@ -28,7 +28,7 @@ var connectionKeys = []string{
 	"broker.postgres.host", "broker.postgres.port",
 	"broker.postgres.database", "broker.postgres.user",
 	"broker.postgres.password", "broker.postgres.sslmode",
-	"broker.postgres.ca_cert_file", "broker.postgres.retention",
+	"broker.postgres.ca_cert_file",
 }
 
 type settings struct {
@@ -38,14 +38,14 @@ type settings struct {
 	Password   string `mapstructure:"password"`
 	SSLMode    string `mapstructure:"sslmode"`
 	CACertFile string `mapstructure:"ca_cert_file"`
-	Retention  string `mapstructure:"retention"`
 	Port       int    `mapstructure:"port"`
 }
 
 // CreatePartitions runs the broker's maintenance routine once, which creates
 // today's and tomorrow's event log partitions. The broker only runs it from
 // subscribers, so without this a fresh install cannot publish until an adapter starts.
-// It must run after broker.MigrateEventStore, under the event_store_migrate credential.
+// It drops no partitions. It must run after broker.MigrateEventStore, under the
+// event_store_migrate credential.
 func CreatePartitions(ctx context.Context, log *slog.Logger) error {
 	s, err := loadSettings()
 	if err != nil {
@@ -56,13 +56,12 @@ func CreatePartitions(ctx context.Context, log *slog.Logger) error {
 		return errors.New("invalid event_store connection settings")
 	}
 
-	connectCtx := ctx
 	if _, ok := ctx.Deadline(); !ok {
 		var cancel context.CancelFunc
-		connectCtx, cancel = context.WithTimeout(ctx, connectTimeout)
+		ctx, cancel = context.WithTimeout(ctx, maintenanceTimeout)
 		defer cancel()
 	}
-	conn, err := pgx.ConnectConfig(connectCtx, connCfg)
+	conn, err := pgx.ConnectConfig(ctx, connCfg)
 	if err != nil {
 		return fmt.Errorf("failed to connect to postgres: %w", err)
 	}
@@ -72,8 +71,11 @@ func CreatePartitions(ctx context.Context, log *slog.Logger) error {
 		}
 	}()
 
-	if _, err := conn.Exec(ctx, `SELECT event_store.broker_maintenance($1)`, s.retention().Seconds()); err != nil {
-		return fmt.Errorf("failed to create event_store partitions: %w", err)
+	// Serialize first installs even on the 0002 routine. NULL leaves expiration to subscribers.
+	if _, err := conn.Exec(ctx, `
+		SELECT event_store.broker_maintenance(NULL)
+		FROM pg_advisory_xact_lock('event_store.broker_events'::regclass::bigint)`); err != nil {
+		return fmt.Errorf("failed to run event_store.broker_maintenance: %w", err)
 	}
 	log.InfoContext(ctx, "event_store partitions created for today and tomorrow")
 	return nil
@@ -128,12 +130,4 @@ func (s *settings) connString() string {
 		RawQuery: q.Encode(),
 	}
 	return u.String()
-}
-
-// retention matches the broker's fallback, so this pass drops no more than a subscriber's pass would.
-func (s *settings) retention() time.Duration {
-	if d, err := time.ParseDuration(s.Retention); err == nil && d > 0 {
-		return d
-	}
-	return broker.DefaultEventLogRetention
 }

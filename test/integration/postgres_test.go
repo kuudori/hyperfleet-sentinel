@@ -21,6 +21,7 @@ import (
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/api/types/network"
 	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/testutil"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
 
@@ -110,6 +111,7 @@ func useEventStoreBrokerConfig(t *testing.T, port string) {
 		t.Fatal(err)
 	}
 	t.Setenv("BROKER_CONFIG_FILE", brokerYAML)
+	t.Setenv("BROKER_POSTGRES_DEV_OPT_DOWN", "true")
 	t.Setenv("BROKER_POSTGRES_HOST", postgresLoopbackIP)
 	t.Setenv("BROKER_POSTGRES_PORT", port)
 	t.Setenv("BROKER_POSTGRES_DATABASE", eventStoreDB)
@@ -122,7 +124,7 @@ func useEventStoreCredential(t *testing.T, role string) {
 }
 
 func TestIntegration_PostgresBroker(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Minute)
 	defer cancel()
 
 	container, port := startEventStorePostgres(ctx, t)
@@ -143,13 +145,36 @@ func TestIntegration_PostgresBroker(t *testing.T) {
 		}
 	})
 
-	t.Run("migrate creates today's and tomorrow's partitions", func(t *testing.T) {
+	t.Run("migrate creates today's and tomorrow's partitions and drops none", func(t *testing.T) {
 		useEventStoreCredential(t, eventStoreMigrate)
-		if err := eventstore.CreatePartitions(ctx, slog.Default()); err != nil {
-			t.Fatalf("CreatePartitions failed: %v", err)
+
+		// Even a century-long retention window would delete this partition.
+		day := time.Now().UTC().AddDate(-101, 0, 0)
+		oldPartition := "broker_events_" + day.Format("20060102")
+		migrateConn, err := pgx.Connect(ctx, "postgres://"+eventStoreMigrate+":"+eventStoreMigrate+"@"+
+			net.JoinHostPort(postgresLoopbackIP, port)+"/"+eventStoreDB+"?sslmode=disable")
+		if err != nil {
+			t.Fatalf("failed to connect as %s: %v", eventStoreMigrate, err)
+		}
+		_, err = migrateConn.Exec(ctx, "CREATE TABLE event_store."+oldPartition+
+			" PARTITION OF event_store.broker_events FOR VALUES FROM ('"+day.Format("2006-01-02")+
+			"') TO ('"+day.AddDate(0, 0, 1).Format("2006-01-02")+"')")
+		_ = migrateConn.Close(ctx)
+		if err != nil {
+			t.Fatalf("failed to create %s: %v", oldPartition, err)
+		}
+
+		results := make(chan error, 2)
+		for range cap(results) {
+			go func() { results <- eventstore.CreatePartitions(ctx, slog.Default()) }()
+		}
+		for range cap(results) {
+			if err := <-results; err != nil {
+				t.Errorf("concurrent CreatePartitions failed: %v", err)
+			}
 		}
 		if err := eventstore.CreatePartitions(ctx, slog.Default()); err != nil {
-			t.Fatalf("second CreatePartitions failed: %v", err)
+			t.Fatalf("repeat CreatePartitions failed: %v", err)
 		}
 
 		conn, err := pgx.Connect(ctx, "postgres://postgres:postgres@"+net.JoinHostPort(postgresLoopbackIP, port)+"/"+eventStoreDB+"?sslmode=disable")
@@ -158,8 +183,11 @@ func TestIntegration_PostgresBroker(t *testing.T) {
 		}
 		defer conn.Close(ctx)
 		today := time.Now().UTC()
-		for _, day := range []time.Time{today, today.AddDate(0, 0, 1)} {
-			partition := "event_store.broker_events_" + day.Format("20060102")
+		for _, partition := range []string{
+			"event_store.broker_events_" + today.Format("20060102"),
+			"event_store.broker_events_" + today.AddDate(0, 0, 1).Format("20060102"),
+			"event_store." + oldPartition,
+		} {
 			var exists bool
 			if err := conn.QueryRow(ctx, `SELECT to_regclass($1) IS NOT NULL`, partition).Scan(&exists); err != nil {
 				t.Fatalf("failed to look up %s: %v", partition, err)
@@ -278,6 +306,103 @@ func TestIntegration_PostgresBroker(t *testing.T) {
 			time.Sleep(500 * time.Millisecond)
 		}
 	})
+}
+
+func TestIntegration_PostgresMissedRotation(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	defer cancel()
+	_, port := startEventStorePostgres(ctx, t)
+	useEventStoreBrokerConfig(t, port)
+	useEventStoreCredential(t, eventStoreMigrate)
+	if err := broker.MigrateEventStore(ctx, slog.Default()); err != nil {
+		t.Fatal(err)
+	}
+
+	useEventStoreCredential(t, eventStoreAppRole)
+	registry := prometheus.NewRegistry()
+	pub, err := broker.NewPublisher(slog.Default(), broker.NewMetricsRecorder("sentinel", "test", registry))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pub.Close()
+	useEventStoreCredential(t, eventStoreMigrate)
+
+	// The next request marks completion of the preceding publish attempt.
+	polls := make(chan struct{})
+	resume := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case polls <- struct{}{}:
+		case <-r.Context().Done():
+			return
+		}
+		select {
+		case <-resume:
+		case <-r.Context().Done():
+			return
+		}
+		response := createMockClusterList([]map[string]interface{}{
+			createMockCluster("cluster-1", 2, 2, true, time.Now().Add(-31*time.Minute)),
+		})
+		if err := json.NewEncoder(w).Encode(response); err != nil {
+			t.Errorf("encode cluster: %v", err)
+		}
+	}))
+	defer server.Close()
+
+	api, err := client.NewHyperFleetClient(server.URL, 10*time.Second, "test-sentinel", "test", client.DefaultPageSize, "", "", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := newTestSentinelConfig()
+	cfg.Clients.Broker.Topic = postgresTestTopic
+	m := metrics.NewSentinelMetrics(prometheus.NewRegistry(), "test")
+	failures := m.BrokerErrors.WithLabelValues(cfg.ResourceType, metrics.GetResourceSelectorLabel(cfg.ResourceSelector), "publish_error")
+	before := testutil.ToFloat64(failures)
+	s, err := sentinel.NewSentinel(cfg, api, newTestDecisionEngine(t), pub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runCtx, stop := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		if err := s.Start(runCtx); err != nil && runCtx.Err() == nil {
+			t.Errorf("Sentinel failed: %v", err)
+		}
+	}()
+	defer func() { stop(); <-done }()
+
+	nextPoll := func() {
+		t.Helper()
+		select {
+		case <-ctx.Done():
+			t.Fatal(ctx.Err())
+		case <-done:
+			t.Fatal("Sentinel stopped before recovery")
+		case <-polls:
+		}
+	}
+	nextPoll()
+	for range 2 {
+		select {
+		case resume <- struct{}{}:
+		case <-ctx.Done():
+			t.Fatal(ctx.Err())
+		}
+		nextPoll()
+	}
+	if got := testutil.ToFloat64(failures) - before; got != 2 {
+		t.Fatalf("publish errors before recovery = %v, want 2", got)
+	}
+	if err := eventstore.CreatePartitions(ctx, slog.Default()); err != nil {
+		t.Fatal(err)
+	}
+	close(resume)
+	nextPoll()
+	if got := publishedCount(registry, postgresTestTopic); got != 1 {
+		t.Fatalf("published after recovery = %v, want 1", got)
+	}
 }
 
 func readyzStatus(handler http.HandlerFunc) int {

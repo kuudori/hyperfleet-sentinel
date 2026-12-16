@@ -248,10 +248,10 @@ broker:
     # `db.user` (`event_store_app`), `db.password` and `ca.crt`. Required for `postgres`.
     secretName: ""
     # -- Name of the migration Secret holding `db.user` (`event_store_migrate`) and
-    # `db.password`; only the `db-migrate` init container reads it. Required for `postgres`.
+    # `db.password`; only the `db-migrate` init container reads it. Must differ from `secretName`.
     migrationSecretName: ""
-    # -- TLS mode (`disable`, `require`, `verify-ca` or `verify-full`). The `verify-*`
-    # modes mount `ca.crt` from the connection Secret.
+    # -- TLS mode. `verify-full` mounts `ca.crt` from the connection Secret.
+    # `disable` requires an explicit broker exception in both containers.
     sslmode: verify-full
 
 # -- Monitoring and metrics configuration

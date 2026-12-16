@@ -53,7 +53,7 @@ func writeCACert(t *testing.T) string {
 
 func TestLoadSettingsReadsFileAndEnvironment(t *testing.T) {
 	writeBrokerYAML(t, "broker:\n  type: postgres\n  postgres:\n    sslmode: verify-full\n"+
-		"    ca_cert_file: "+writeCACert(t)+"\n    retention: 48h\n")
+		"    ca_cert_file: "+writeCACert(t)+"\n")
 	t.Setenv("BROKER_POSTGRES_HOST", "db.example.com")
 	t.Setenv("BROKER_POSTGRES_PORT", "6543")
 	t.Setenv("BROKER_POSTGRES_DATABASE", "event_store")
@@ -76,9 +76,6 @@ func TestLoadSettingsReadsFileAndEnvironment(t *testing.T) {
 	if cfg.TLSConfig == nil {
 		t.Error("verify-full produced no TLS config")
 	}
-	if got := s.retention(); got != 48*time.Hour {
-		t.Errorf("retention = %v, want 48h", got)
-	}
 }
 
 func TestSettingsDefaults(t *testing.T) {
@@ -100,8 +97,5 @@ func TestSettingsDefaults(t *testing.T) {
 	}
 	if cfg.TLSConfig != nil {
 		t.Error("sslmode=disable produced a TLS config")
-	}
-	if got := s.retention(); got != 24*time.Hour {
-		t.Errorf("retention = %v, want the broker default 24h", got)
 	}
 }

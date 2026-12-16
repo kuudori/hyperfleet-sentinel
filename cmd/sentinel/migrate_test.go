@@ -28,13 +28,13 @@ func TestMigrateCommand(t *testing.T) {
 			name:         "rejects a broker type other than postgres",
 			sentinelYAML: migrateTestSentinelConfig,
 			brokerYAML:   "broker:\n  type: rabbitmq\n  rabbitmq:\n    url: amqp://localhost:5672/\n",
-			wantErr:      `require broker.type "postgres"`,
+			wantErr:      `failed to migrate event_store: event_store migrations require broker.type "postgres"`,
 		},
 		{
 			name:         "fails when the sentinel config is invalid",
 			sentinelYAML: "sentinel: [",
 			brokerYAML:   "broker:\n  type: postgres\n",
-			wantErr:      "config",
+			wantErr:      "failed to load sentinel config:",
 		},
 	}
 
