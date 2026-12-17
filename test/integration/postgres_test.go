@@ -383,8 +383,9 @@ func TestIntegration_PostgresMissedRotation(t *testing.T) {
 		case <-polls:
 		}
 	}
-	nextPoll()
-	for range 2 {
+	// Answers one poll and leaves the next one blocked, so each call is one publish attempt.
+	publishOnce := func() {
+		t.Helper()
 		select {
 		case resume <- struct{}{}:
 		case <-ctx.Done():
@@ -392,14 +393,17 @@ func TestIntegration_PostgresMissedRotation(t *testing.T) {
 		}
 		nextPoll()
 	}
+	nextPoll()
+	for range 2 {
+		publishOnce()
+	}
 	if got := testutil.ToFloat64(failures) - before; got != 2 {
 		t.Fatalf("publish errors before recovery = %v, want 2", got)
 	}
 	if err := eventstore.CreatePartitions(ctx, slog.Default()); err != nil {
 		t.Fatal(err)
 	}
-	close(resume)
-	nextPoll()
+	publishOnce()
 	if got := publishedCount(registry, postgresTestTopic); got != 1 {
 		t.Fatalf("published after recovery = %v, want 1", got)
 	}
