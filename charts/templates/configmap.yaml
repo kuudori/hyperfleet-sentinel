@@ -111,6 +111,9 @@ data:
         {{- if include "sentinel.postgresCAEnabled" . }}
         ca_cert_file: /etc/hyperfleet/db-ca/ca.crt
         {{- end }}
+        {{- if and (eq .Values.broker.postgres.sslmode "disable") .Values.broker.postgres.devOptDown }}
+        dev_opt_down: true
+        {{- end }}
       {{- end }}
 
     {{- if .Values.subscriber }}

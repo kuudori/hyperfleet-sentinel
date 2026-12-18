@@ -98,6 +98,9 @@ Validate required values that must not remain as placeholders.
 {{- if eq .Values.broker.postgres.secretName .Values.broker.postgres.migrationSecretName -}}
 {{- fail "broker.postgres.secretName and broker.postgres.migrationSecretName must name different Secrets" -}}
 {{- end -}}
+{{- if and (eq .Values.broker.postgres.sslmode "disable") (not .Values.broker.postgres.devOptDown) -}}
+{{- fail "broker.postgres.sslmode=disable requires broker.postgres.devOptDown=true (ADR-0033 dev opt-down, never in production)" -}}
+{{- end -}}
 {{- end -}}
 {{- end }}
 

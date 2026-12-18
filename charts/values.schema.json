@@ -447,6 +447,10 @@
                 "verify-full",
                 "disable"
               ]
+            },
+            "devOptDown": {
+              "type": "boolean",
+              "description": "Dev-only acknowledgement of sslmode disable (ADR-0033 opt-down)"
             }
           }
         },

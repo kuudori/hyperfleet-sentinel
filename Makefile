@@ -285,7 +285,11 @@ test-helm: verify-helm-docs ## Test Helm charts (lint, template, validate, kubec
 		echo "FAIL: API token overlaps the CA mount"; exit 1; \
 	fi; \
 	echo "$$output" | grep -qF "must not be in, under or above /etc/hyperfleet/db-ca"; \
-	helm template "$$@" --set "$$token" --set broker.postgres.sslmode=disable >/dev/null
+	helm template "$$@" --set "$$token" --set broker.postgres.sslmode=disable --set broker.postgres.devOptDown=true >/dev/null; \
+	if output=$$(helm template "$$@" --set broker.postgres.sslmode=disable 2>&1); then \
+		echo "FAIL: accepted sslmode=disable without devOptDown"; exit 1; \
+	fi; \
+	echo "$$output" | grep -qF "requires broker.postgres.devOptDown=true"
 	@echo "Testing PostgreSQL broker without migration Secret..."
 	@if helm template test-release $(HELM_CHART_DIR)/ \
 		--set image.registry=quay.io \
@@ -305,9 +309,11 @@ test-helm: verify-helm-docs ## Test Helm charts (lint, template, validate, kubec
 		--set broker.type=postgres \
 		--set broker.postgres.secretName=es-conn \
 		--set broker.postgres.migrationSecretName=es-mig \
-		--set broker.postgres.sslmode=disable > "$$out"; \
+		--set broker.postgres.sslmode=disable \
+		--set broker.postgres.devOptDown=true > "$$out"; \
 	$(call gotool,kubeconform) $(KUBECONFORM_FLAGS) < "$$out"; \
-	if grep -qE 'db-ca|ca_cert_file' "$$out"; then echo "FAIL: CA wiring rendered with sslmode=disable"; exit 1; fi
+	if grep -qE 'db-ca|ca_cert_file' "$$out"; then echo "FAIL: CA wiring rendered with sslmode=disable"; exit 1; fi; \
+	grep -qF 'dev_opt_down: true' "$$out" || { echo "FAIL: dev_opt_down missing with sslmode=disable"; exit 1; }
 	@echo "PostgreSQL sslmode=disable template OK"
 	@echo ""
 	@echo "Testing template with PodMonitoring enabled..."
